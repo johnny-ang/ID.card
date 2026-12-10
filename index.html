@@ -17,6 +17,8 @@ canvas{width:100%;max-width:354px;border:1px solid #ccc}
 dialog{border:0;border-radius:8px;padding:24px;max-width:320px}
 dialog::backdrop{background:#0006}
 dialog h2{font-size:18px;margin:0 0 8px}
+progress{width:100%;height:14px;margin-top:12px}
+#pt{font-size:13px;color:#555;margin-top:4px}
 </style>
 <main>
 <section>
@@ -28,8 +30,10 @@ dialog h2{font-size:18px;margin:0 0 8px}
 <label>QR 碼內容（自動解碼）<input id="qr"></label>
 <label>形象照 <small id="ph">（輸入姓名後自動從雲端查找）</small><input type="file" id="photo" accept="image/*"></label>
 <button id="go">生成並下載 PNG</button>
+<div id="pgw" hidden><progress id="pg" max="100" value="0"></progress><div id="pt"></div></div>
 <div id="st" role="status"></div>
 <dialog id="dlg"><h2>請掃描QR碼-確認辨識無誤</h2><p>預覽圖已生成。請用手機掃描預覽圖上的 QR 碼，並核對姓名與店別，確認無誤後再按「生成並下載 PNG」。</p><form method="dialog"><button>我知道了</button></form></dialog>
+<dialog id="to"><h2>系統處理超時，請重整頁面重新輸入</h2><form method="dialog"><button>確定</button></form></dialog>
 </section>
 <section><canvas id="cv" width="709" height="1063"></canvas></section>
 </main>
@@ -59,16 +63,22 @@ const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
 const st=t=>$('st').textContent=t;
 const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('無法載入圖片 '+(/^(data|blob):/.test(src)?'(檔案內容)':src)));i.src=src});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-let photoCv=null,pending=false,warn='';
-function ready(){pending=false;st(warn||'預覽已生成');requestAnimationFrame(()=>setTimeout(()=>$('dlg').showModal(),50))}
+let photoCv=null,pending=false,warn='',jobT,dead=false;
+const prog=(p,t)=>{$('pg').value=p;$('pt').textContent=t};
+// 每次人工上傳或修改後開始計時，60 秒內沒有處理完成就提示超時
+function startJob(){clearTimeout(jobT);dead=false;$('pgw').hidden=false;prog(0,'開始處理…');
+  jobT=setTimeout(()=>{dead=true;$('pgw').hidden=true;st('');$('to').showModal()},60000)}
+function endJob(){clearTimeout(jobT);if(dead)return;prog(100,'完成');setTimeout(()=>{if(!dead)$('pgw').hidden=true},800)}
+function ready(){if(dead)return;pending=false;st(warn||'預覽已生成');requestAnimationFrame(()=>setTimeout(()=>{if(!$('dlg').open)$('dlg').showModal()},50))}
 
 // ===== 截圖解析 =====
 $('shot').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
-    st('解析截圖中…');
+    startJob();prog(5,'讀取截圖…');
     const im=await load(URL.createObjectURL(f)),W=im.width,H=im.height;
     const c=mk(W,H),x=c.getContext('2d');x.drawImage(im,0,0);
+    prog(12,'辨識 QR 碼…');
     const D=x.getImageData(0,0,W,H).data;
     const Y=(px,py)=>{const i=(py*W+px)*4;return .299*D[i]+.587*D[i+1]+.114*D[i+2]};
     // QR：只取黑色像素的範圍（去除白邊），補一圈留白後解碼；失敗再改用整張圖
@@ -82,6 +92,7 @@ $('shot').onchange=async e=>{
     if(!q)q=jsQR(D,W,H);
     if(q)$('qr').value=q.data;
     const crop=([a,b,c2,d])=>{const r=mk((c2-a)*W,(d-b)*H);r.getContext('2d').drawImage(c,a*W,b*H,r.width,r.height,0,0,r.width,r.height);return r};
+    prog(25,'載入文字辨識模型（首次使用較久）…');
     const w=await Tesseract.createWorker('chi_tra');
     // 偵測姓名欄位左側每一行文字的位置，並以「深色像素占比」判斷是否為粗體黑字
     const cx0=Math.round(.44*W),cx1=Math.round(.70*W),cy0=Math.round(.13*H),cy1=Math.round(.32*H);
@@ -96,10 +107,12 @@ $('shot').onchange=async e=>{
     const miss=[];
     // 姓名：最上方且為粗體的那一行，只保留中文字
     const nl=lines.slice(0,2).find(l=>l.bold>=.35)||lines[0];
+    prog(40,'辨識姓名…');
     const name=nl?(await ocr(nl,false)).replace(/[^\u3400-\u9fff]/g,''):'';
     // 店別：必須包含「加盟店」；若只讀到「加盟」，結尾補正為「加盟店」
-    const texts=[];for(const l of lines)if(l!==nl)texts.push(await ocr(l,true));
-    await w.terminate();
+    const texts=[],rest=lines.filter(l=>l!==nl);
+    for(let i=0;i<rest.length;i++){prog(45+15*i/rest.length,'辨識店別 '+(i+1)+'/'+rest.length+'…');texts.push(await ocr(rest[i],true))}
+    await w.terminate();prog(62,'比對店別名單…');
     let store=texts.find(t=>t.includes('加盟店'))||(texts.find(t=>t.includes('加盟'))||'').replace(/加盟.*$/,'加盟店');
     store=store.replace(/加盟店.*$/,'加盟店');
     const k=Object.keys(B).find(k=>texts.some(t=>t.includes(B[k].key)));
@@ -111,32 +124,37 @@ $('shot').onchange=async e=>{
     if(!name)miss.push('姓名');
     if(!store)miss.push('店別（找不到含「加盟店」的文字）');else if(!hit)miss.push('店別（不在對照名單，以辨識結果顯示）');
     if(!q)miss.push('QR 碼');
-    pending=true;await findPhoto();
+    pending=true;await findPhoto(70);
     if(photoCv){ready();if(miss.length)st('請手動填寫或確認：'+miss.join('、'))}else st('雲端查無照片，請上傳形象照');
-  }catch(err){st('解析失敗：'+((err&&err.message)||err))}
+  }catch(err){console.error(err);st('截圖處理失敗，請重新上傳截圖')}finally{endJob()}
 };
 
 // ===== 形象照：雲端查找 / 上傳 =====
 $('name').oninput=draw;
-$('name').onchange=async()=>{await findPhoto();if(photoCv&&pending)ready()};
-async function findPhoto(){
+$('name').onchange=async()=>{startJob();try{await findPhoto();if(photoCv&&pending)ready()}catch(err){console.error(err);st('照片處理失敗，請重新輸入')}finally{endJob()}};
+async function findPhoto(base=0){
   const n=$('name').value.trim();if(!n)return;
+  const P=x=>base+(100-base)*x;
   try{
+    prog(P(0),'查找雲端照片…');
     const r=await(await fetch(`${CFG.api}?key=${encodeURIComponent(CFG.key)}&name=${encodeURIComponent(n)}`)).json();
-    if(r.found){photoCv=await cut(await load(`data:${r.mime};base64,${r.data}`));$('ph').textContent='（已從雲端取得）';return draw()}
+    if(r.found){prog(P(.5),'處理照片…');photoCv=await cut(await load(`data:${r.mime};base64,${r.data}`));$('ph').textContent='（已從雲端取得）';prog(P(.85),'生成預覽…');return draw()}
   }catch(e){}
   photoCv=null;$('ph').textContent='（雲端查無照片，請上傳）';return draw();
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  photoCv=await cut(await load(URL.createObjectURL(f)));$('ph').textContent='（已上傳）';await draw();if(pending)ready();
+  startJob();
+  try{prog(20,'讀取照片…');photoCv=await cut(await load(URL.createObjectURL(f)));$('ph').textContent='（已上傳）';prog(75,'生成預覽…');await draw();if(pending)ready()}
+  catch(err){console.error(err);st('照片處理失敗，請換一張照片重新上傳')}
+  finally{endJob()}
 };
 // 已有透明背景就直接用，否則在瀏覽器端去背
 async function cut(img){
   const c=mk(img.width,img.height),x=c.getContext('2d');x.drawImage(img,0,0);
   const d=x.getImageData(0,0,c.width,c.height);
   for(let i=3;i<d.data.length;i+=4)if(d.data[i]<250)return c;
-  st('去背中…');
+  st('去背中…');$('pt').textContent='去背處理中…';
   const seg=new SelfieSegmentation({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/${f}`});
   seg.setOptions({modelSelection:0});
   const m=await new Promise(async ok=>{seg.onResults(r=>ok(r.segmentationMask));await seg.send({image:c})});
