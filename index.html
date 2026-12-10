@@ -14,6 +14,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 small{font-weight:400;color:#666}
 #st{min-height:1.4em;color:#555;margin-top:10px}
 canvas{width:100%;max-width:354px;border:1px solid #ccc}
+dialog{border:0;border-radius:8px;padding:24px;max-width:320px}
+dialog::backdrop{background:#0006}
+dialog h2{font-size:18px;margin:0 0 8px}
 </style>
 <main>
 <section>
@@ -26,6 +29,7 @@ canvas{width:100%;max-width:354px;border:1px solid #ccc}
 <label>形象照 <small id="ph">（輸入姓名後自動從雲端查找）</small><input type="file" id="photo" accept="image/*"></label>
 <button id="go">生成並下載 PNG</button>
 <div id="st" role="status"></div>
+<dialog id="dlg"><h2>請掃描QR碼-確認辨識無誤</h2><p>預覽圖已生成。請用手機掃描預覽圖上的 QR 碼，並核對姓名與店別，確認無誤後再按「生成並下載 PNG」。</p><form method="dialog"><button>我知道了</button></form></dialog>
 </section>
 <section><canvas id="cv" width="709" height="1063"></canvas></section>
 </main>
@@ -48,7 +52,8 @@ const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
 const st=t=>$('st').textContent=t;
 const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-let photoCv=null;
+let photoCv=null,pending=false;
+function ready(){pending=false;st('預覽已生成');requestAnimationFrame(()=>setTimeout(()=>$('dlg').showModal(),50))}
 
 // ===== 截圖解析 =====
 $('shot').onchange=async e=>{
@@ -59,8 +64,9 @@ $('shot').onchange=async e=>{
     const c=mk(W,H),x=c.getContext('2d');x.drawImage(im,0,0);
     const q=jsQR(x.getImageData(0,0,W,H).data,W,H);
     if(q)$('qr').value=q.data;
-    const crop=([a,b,c2,d])=>{const r=mk((c2-a)*W,(d-b)*H);r.getContext('2d').drawImage(c,a*W,b*H,r.width,r.height,0,0,r.width,r.height);return r};
+    const crop=([a,b,c2,d])=>{const sw=(c2-a)*W,sh=(d-b)*H,r=mk(sw*2,sh*2);r.getContext('2d').drawImage(c,a*W,b*H,sw,sh,0,0,r.width,r.height);return r};
     const w=await Tesseract.createWorker('chi_tra');
+    await w.setParameters({tessedit_pageseg_mode:'7'});
     const n=(await w.recognize(crop(OCR.name))).data.text.replace(/\s/g,'');
     const s=(await w.recognize(crop(OCR.store))).data.text.replace(/\s/g,'');
     await w.terminate();
@@ -69,7 +75,8 @@ $('shot').onchange=async e=>{
     if(k)$('brand').value=k;
     $('store').value=k?s.replace(B[k].key,''):s;
     st(q?'請核對欄位':'找不到 QR 碼，請確認截圖');
-    await findPhoto();draw();
+    pending=true;await findPhoto();
+    if(photoCv){ready();if(!q)st('找不到 QR 碼，請確認截圖')}else st('雲端查無照片，請上傳形象照');
   }catch(err){st('解析失敗：'+err.message)}
 };
 
@@ -81,11 +88,11 @@ async function findPhoto(){
     const r=await(await fetch(`${CFG.api}?key=${encodeURIComponent(CFG.key)}&name=${encodeURIComponent(n)}`)).json();
     if(r.found){photoCv=await cut(await load(`data:${r.mime};base64,${r.data}`));$('ph').textContent='（已從雲端取得）';return draw()}
   }catch(e){}
-  photoCv=null;$('ph').textContent='（雲端查無照片，請上傳）';draw();
+  photoCv=null;$('ph').textContent='（雲端查無照片，請上傳）';return draw();
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  photoCv=await cut(await load(URL.createObjectURL(f)));$('ph').textContent='（已上傳）';draw();
+  photoCv=await cut(await load(URL.createObjectURL(f)));$('ph').textContent='（已上傳）';await draw();if(pending)ready();
 };
 // 已有透明背景就直接用，否則在瀏覽器端去背
 async function cut(img){
@@ -143,7 +150,17 @@ async function draw(){
   if($('qr').value)drawQR($('qr').value);
 }
 ['brand','store','qr'].forEach(i=>$(i).oninput=draw);
-$('go').onclick=async()=>{await draw();const a=document.createElement('a');a.download=($('name').value||'識別證')+'.png';a.href=cv.toDataURL('image/png');a.click()};
+$('go').onclick=()=>{
+  try{
+    cv.toBlob(b=>{
+      if(!b)return st('下載失敗：無法輸出圖片');
+      const a=document.createElement('a');a.href=URL.createObjectURL(b);
+      a.download=($('name').value||'識別證')+'.png';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);st('已下載');
+    },'image/png');
+  }catch(e){st('下載失敗：'+e.message)}
+};
 draw();
 </script>
 </html>
