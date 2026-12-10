@@ -64,9 +64,8 @@ $('shot').onchange=async e=>{
     const c=mk(W,H),x=c.getContext('2d');x.drawImage(im,0,0);
     const q=jsQR(x.getImageData(0,0,W,H).data,W,H);
     if(q)$('qr').value=q.data;
-    const crop=([a,b,c2,d])=>{const sw=(c2-a)*W,sh=(d-b)*H,r=mk(sw*2,sh*2);r.getContext('2d').drawImage(c,a*W,b*H,sw,sh,0,0,r.width,r.height);return r};
+    const crop=([a,b,c2,d])=>{const r=mk((c2-a)*W,(d-b)*H);r.getContext('2d').drawImage(c,a*W,b*H,r.width,r.height,0,0,r.width,r.height);return r};
     const w=await Tesseract.createWorker('chi_tra');
-    await w.setParameters({tessedit_pageseg_mode:'7'});
     const n=(await w.recognize(crop(OCR.name))).data.text.replace(/\s/g,'');
     const s=(await w.recognize(crop(OCR.store))).data.text.replace(/\s/g,'');
     await w.terminate();
