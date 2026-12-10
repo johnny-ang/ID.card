@@ -62,20 +62,45 @@ $('shot').onchange=async e=>{
     st('解析截圖中…');
     const im=await load(URL.createObjectURL(f)),W=im.width,H=im.height;
     const c=mk(W,H),x=c.getContext('2d');x.drawImage(im,0,0);
-    const q=jsQR(x.getImageData(0,0,W,H).data,W,H);
+    const D=x.getImageData(0,0,W,H).data;
+    const Y=(px,py)=>{const i=(py*W+px)*4;return .299*D[i]+.587*D[i+1]+.114*D[i+2]};
+    // QR：只取黑色像素的範圍（去除白邊），補一圈留白後解碼；失敗再改用整張圖
+    let q=null;
+    {const X0=Math.round(.15*W),X1=Math.round(.85*W),Y0=Math.round(.31*H),Y1=Math.round(.58*H);
+     let a=1e9,b=1e9,c3=-1,d3=-1;
+     for(let py=Y0;py<Y1;py++)for(let px=X0;px<X1;px++)if(Y(px,py)<128){if(px<a)a=px;if(px>c3)c3=px;if(py<b)b=py;if(py>d3)d3=py}
+     if(c3>0){const w2=c3-a+1,h2=d3-b+1,p=Math.round(Math.max(w2,h2)*.12),k=mk(w2+2*p,h2+2*p),kx=k.getContext('2d');
+       kx.fillStyle='#fff';kx.fillRect(0,0,k.width,k.height);kx.drawImage(c,a,b,w2,h2,p,p,w2,h2);
+       q=jsQR(kx.getImageData(0,0,k.width,k.height).data,k.width,k.height)}}
+    if(!q)q=jsQR(D,W,H);
     if(q)$('qr').value=q.data;
     const crop=([a,b,c2,d])=>{const r=mk((c2-a)*W,(d-b)*H);r.getContext('2d').drawImage(c,a*W,b*H,r.width,r.height,0,0,r.width,r.height);return r};
     const w=await Tesseract.createWorker('chi_tra');
-    const n=(await w.recognize(crop(OCR.name))).data.text.replace(/\s/g,'');
-    const s=(await w.recognize(crop(OCR.store))).data.text.replace(/\s/g,'');
+    // 偵測姓名欄位左側每一行文字的位置，並以「深色像素占比」判斷是否為粗體黑字
+    const cx0=Math.round(.44*W),cx1=Math.round(.70*W),cy0=Math.round(.13*H),cy1=Math.round(.32*H);
+    const rows=[];let s0=-1;
+    for(let py=cy0;py<=cy1;py++){let n=0;for(let px=cx0;px<cx1;px++)if(Y(px,py)<170)n++;
+      if(n>2){if(s0<0)s0=py}else if(s0>=0){rows.push([s0,py-1]);s0=-1}}
+    const bands=[];rows.forEach(r=>{const l=bands[bands.length-1];if(l&&r[0]-l[1]<8)l[1]=r[1];else bands.push([...r])});
+    const lines=bands.filter(b=>b[1]-b[0]>=14).slice(0,6).map(([y0,y1])=>{
+      let all=0,dk=0;for(let py=y0;py<=y1;py++)for(let px=cx0;px<cx1;px++){const v=Y(px,py);if(v<170)all++;if(v<80)dk++}
+      return{y0,y1,bold:dk/Math.max(all,1)}});
+    const ocr=async(l,wide)=>(await w.recognize(crop([.44,Math.max(0,l.y0-6)/H,wide?.97:.70,(l.y1+6)/H]))).data.text.replace(/\s/g,'');
+    const miss=[];
+    // 姓名：最上方且為粗體的那一行，只保留中文字
+    const nl=lines.slice(0,2).find(l=>l.bold>=.35)||lines[0];
+    const name=nl?(await ocr(nl,false)).replace(/[^\u3400-\u9fff]/g,''):'';
+    // 店別：必須包含「加盟店」；若只讀到「加盟」，結尾補正為「加盟店」
+    const texts=[];for(const l of lines)if(l!==nl)texts.push(await ocr(l,true));
     await w.terminate();
-    $('name').value=n;
-    const k=Object.keys(B).find(k=>s.includes(B[k].key));
-    if(k)$('brand').value=k;
-    $('store').value=k?s.replace(B[k].key,''):s;
-    st(q?'請核對欄位':'找不到 QR 碼，請確認截圖');
+    let store=texts.find(t=>t.includes('加盟店'))||(texts.find(t=>t.includes('加盟'))||'').replace(/加盟.*$/,'加盟店');
+    store=store.replace(/加盟店.*$/,'加盟店');
+    const k=Object.keys(B).find(k=>store.includes(B[k].key));
+    if(k){$('brand').value=k;store=store.replace(B[k].key,'')}
+    $('name').value=name;$('store').value=store;
+    if(!name)miss.push('姓名');if(!store)miss.push('店別（找不到含「加盟店」的文字）');if(!q)miss.push('QR 碼');
     pending=true;await findPhoto();
-    if(photoCv){ready();if(!q)st('找不到 QR 碼，請確認截圖')}else st('雲端查無照片，請上傳形象照');
+    if(photoCv){ready();if(miss.length)st('請手動填寫或確認：'+miss.join('、'))}else st('雲端查無照片，請上傳形象照');
   }catch(err){st('解析失敗：'+((err&&err.message)||err))}
 };
 
