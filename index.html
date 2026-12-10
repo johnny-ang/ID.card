@@ -180,15 +180,24 @@ async function logo(b){
   if(b.ring){g.fillStyle='#fff';g.beginPath();g.arc(gx+b.ring.cx*s,gy+b.ring.cy*s,b.ring.r*s+p,0,7);g.fill()}
   g.drawImage(c,x0,y0,cw,ch,gx,gy,dw,dh);
 }
-// 以去背輪廓定位：髮頂對齊、頭寬縮放、頭部中心對齊
+// 以去背輪廓定位：髮頂對齊、頭寬縮放、頭部中心對齊；人像不足以填滿框架時自動放大
 function place(c){
   const w=c.width,h=c.height,a=c.getContext('2d').getImageData(0,0,w,h).data;
   const row=y=>{let r0=-1,r1=-1;for(let x=0;x<w;x++)if(a[(y*w+x)*4+3]>128){if(r0<0)r0=x;r1=x}return[r0,r1]};
   let top=0;while(top<h&&row(top)[0]<0)top++;
+  let bot=h-1;while(bot>top&&row(bot)[0]<0)bot--;   // 人像實際底緣（排除底部透明留白）
+  const body=bot-top+1;
   let bw=0,bx=w/2;
-  for(let y=top;y<top+(h-top)*.28;y++){const[r0,r1]=row(y);if(r0>=0&&r1-r0+1>bw){bw=r1-r0+1;bx=(r0+r1)/2}}
-  const s=L.photo.hw/bw;
-  g.drawImage(c,L.photo.cx-bx*s,L.photo.hair-top*s,w*s,h*s);
+  for(let y=top;y<top+body*.28;y++){const[r0,r1]=row(y);if(r0>=0&&r1-r0+1>bw){bw=r1-r0+1;bx=(r0+r1)/2}}
+  const P=L.photo,fh=P.clip-P.hair;                  // 預設框架高度
+  let s=P.hw/bw,y0=P.hair-top*s;
+  if(body*s<fh){                                     // 人像高度不足以填滿框架
+    const sc=fh/body;
+    if(sc<=s*1.35){s=sc;y0=P.hair-top*s}             // 放大到剛好填滿（最多放大 1.35 倍）
+    else{s*=1.35;y0=P.clip-(bot+1)*s}                // 放大到上限仍不足：底緣對齊框架底部，頭部略為下移
+  }
+  g.imageSmoothingQuality='high';
+  g.drawImage(c,P.cx-bx*s,y0,w*s,h*s);
 }
 function drawQR(q){
   g.fillStyle='#fff';g.fillRect(L.qr.x,L.qr.y,L.qr.s,L.qr.s);
