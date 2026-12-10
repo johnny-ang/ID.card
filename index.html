@@ -39,7 +39,7 @@ dialog h2{font-size:18px;margin:0 0 8px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 // ===== 設定 =====
-const CFG={api:'https://script.google.com/macros/s/AKfycbyn1uvRLqW-c_VFOBXKB76CFlIe2OIkpTcQUTmHWcw59PlQnYtf0hgRii2suAvuH6dIEw/exec',key:'032150033'};
+const CFG={https://script.google.com/macros/s/AKfycbyn1uvRLqW-c_VFOBXKB76CFlIe2OIkpTcQUTmHWcw59PlQnYtf0hgRii2suAvuH6dIEw/exec',key:'032150033'};
 const L={w:709,h:1063,bg:'#F5B61D',logo:{y:24,w:423,h:114},
   store:{top:150,fs:47,min:30,maxW:620},name:{top:666,fs:62,min:36,maxW:620},
   photo:{hair:208,clip:650,cx:357,hw:128},qr:{x:210,y:736,s:287}};
@@ -50,10 +50,10 @@ const OCR={name:[.44,.155,.69,.188],store:[.44,.202,.97,.236]};
 
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
 const st=t=>$('st').textContent=t;
-const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('無法載入圖片 '+(/^(data|blob):/.test(src)?'(檔案內容)':src)));i.src=src});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-let photoCv=null,pending=false;
-function ready(){pending=false;st('預覽已生成');requestAnimationFrame(()=>setTimeout(()=>$('dlg').showModal(),50))}
+let photoCv=null,pending=false,warn='';
+function ready(){pending=false;st(warn||'預覽已生成');requestAnimationFrame(()=>setTimeout(()=>$('dlg').showModal(),50))}
 
 // ===== 截圖解析 =====
 $('shot').onchange=async e=>{
@@ -76,7 +76,7 @@ $('shot').onchange=async e=>{
     st(q?'請核對欄位':'找不到 QR 碼，請確認截圖');
     pending=true;await findPhoto();
     if(photoCv){ready();if(!q)st('找不到 QR 碼，請確認截圖')}else st('雲端查無照片，請上傳形象照');
-  }catch(err){st('解析失敗：'+err.message)}
+  }catch(err){st('解析失敗：'+((err&&err.message)||err))}
 };
 
 // ===== 形象照：雲端查找 / 上傳 =====
@@ -143,7 +143,8 @@ function drawQR(q){
 async function draw(){
   await document.fonts.load('900 47px "Noto Sans TC"','國');
   g.fillStyle=L.bg;g.fillRect(0,0,L.w,L.h);
-  const b=B[$('brand').value];if(b)await logo(b);
+  warn='';const b=B[$('brand').value];
+  if(b){try{await logo(b)}catch(e){warn='Logo 載入失敗：'+e.message;st(warn)}}
   text($('store').value,L.store);text($('name').value,L.name);
   if(photoCv){g.save();g.beginPath();g.rect(0,0,L.w,L.photo.clip);g.clip();place(photoCv);g.restore()}
   if($('qr').value)drawQR($('qr').value);
