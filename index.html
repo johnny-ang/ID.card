@@ -19,10 +19,20 @@ dialog::backdrop{background:#0006}
 dialog h2{font-size:18px;margin:0 0 8px}
 progress{width:100%;height:14px;margin-top:12px}
 #pt{font-size:13px;color:#555;margin-top:4px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#hb{width:auto;margin:0;padding:6px 14px;background:#fff;border:1px solid #999;font-weight:600}
+#help{max-width:560px;width:calc(100% - 32px);max-height:80vh;overflow:auto;line-height:1.6}
+#help h2{margin-bottom:4px}
+#help h3{font-size:15px;margin:18px 0 4px}
+#help ul,#help ol{margin:4px 0;padding-left:22px}
+#help li{margin:2px 0}
+#help p{margin:4px 0}
+#help table{border-collapse:collapse;width:100%;font-size:13px}
+#help td,#help th{border:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}
 </style>
 <main>
 <section>
-<h1>識別證產生器</h1>
+<div class="top"><h1>識別證產生器</h1><button id="hb" type="button">使用說明</button></div>
 <label>身份識別截圖<input type="file" id="shot" accept="image/*"></label>
 <label>品牌<select id="brand"><option value="">請選擇</option><option value="yongyi">永義房屋</option><option value="yongching">永慶不動產</option></select></label>
 <label>店別名稱<input id="store"></label>
@@ -34,6 +44,51 @@ progress{width:100%;height:14px;margin-top:12px}
 <div id="st" role="status"></div>
 <dialog id="dlg"><h2>請掃描QR碼-確認辨識無誤</h2><p>預覽圖已生成。請用手機掃描預覽圖上的 QR 碼，並核對姓名與店別，確認無誤後再按「生成並下載 PNG」。</p><form method="dialog"><button>我知道了</button></form></dialog>
 <dialog id="to"><h2>系統處理超時，請重整頁面重新輸入</h2><form method="dialog"><button>確定</button></form></dialog>
+<dialog id="help">
+<h2>使用說明</h2>
+<p>上傳「身份識別」截圖，工具會自動讀出姓名、品牌、店別與 QR 碼，並從雲端找到對應的形象照，合成一張 60 × 90 mm 的識別證圖片（PNG）。</p>
+<h3>使用前準備</h3>
+<ul>
+<li><b>身份識別截圖</b>：從 App 的「身份識別」頁面截圖。請保持完整、清晰，不要裁切，必須看得到姓名、品牌與店別、QR 碼。</li>
+<li><b>形象照</b>：已存放在雲端資料夾，檔名只要包含人員姓名即可。雲端沒有該人員的照片時，需要自行準備一張照片。</li>
+</ul>
+<h3>操作步驟</h3>
+<ol>
+<li><b>上傳截圖</b>：按「身份識別截圖」選擇檔案。</li>
+<li><b>等待處理</b>：畫面會顯示進度條與目前步驟。第一次使用需要下載辨識模型，會比較久。</li>
+<li><b>自動帶入欄位</b>：系統會填入品牌、店別名稱、人員姓名與 QR 碼內容，並自動到雲端尋找形象照。</li>
+<li><b>雲端沒有照片時</b>：畫面會提示上傳，請選擇「形象照」檔案。沒有去背的照片，系統會自動去背。</li>
+<li><b>預覽與確認</b>：預覽圖產生後會跳出提醒視窗。請用手機掃描預覽圖上的 QR 碼，確認能正常讀取，並核對姓名與店別。</li>
+<li><b>需要時修正欄位</b>：直接修改欄位內容，預覽會同步更新。修改姓名後，請按 Enter 或點選其他位置，系統會用新姓名重新尋找照片。</li>
+<li><b>下載</b>：確認無誤後，按「生成並下載 PNG」，檔名為人員姓名。</li>
+</ol>
+<h3>欄位說明</h3>
+<table>
+<tr><th>欄位</th><th>說明</th></tr>
+<tr><td>品牌</td><td>永義房屋或永慶不動產，通常會自動選定，沒選到時請手動選擇。</td></tr>
+<tr><td>店別名稱</td><td>系統會與店別名單比對並修正錯字。不在名單內的店別，會直接顯示辨識結果，請務必自行核對。</td></tr>
+<tr><td>人員姓名</td><td>從截圖辨識。若有錯字請手動修改。</td></tr>
+<tr><td>QR 碼內容</td><td>從截圖解碼，通常不需修改。</td></tr>
+<tr><td>形象照</td><td>優先從雲端取得，沒有時才需要上傳。</td></tr>
+</table>
+<h3>畫面提示的意思</h3>
+<ul>
+<li><b>請手動填寫或確認：…</b>：列出的項目沒有辨識出來，或辨識結果不可靠，請檢查並補正。</li>
+<li><b>雲端查無照片，請上傳</b>：雲端找不到這個姓名的照片，請手動上傳，或確認姓名是否正確。</li>
+<li><b>Logo 載入失敗</b>：品牌圖檔讀取失敗，請通知管理人員。</li>
+<li><b>系統處理超時，請重整頁面重新輸入</b>：從你上傳或修改後超過 60 秒仍未完成，請按重新整理，再重新操作一次。</li>
+</ul>
+<h3>輸出規格</h3>
+<p>尺寸 60 × 90 mm，解析度 300 DPI（709 × 1063 像素），格式 PNG。</p>
+<h3>常見問題</h3>
+<p><b>姓名或店別辨識錯誤怎麼辦？</b><br>直接在欄位中修改，預覽會立即更新。截圖越清晰，辨識越準確。</p>
+<p><b>雲端照片是別人的，或找不到？</b><br>確認姓名欄位是否正確，修改後按 Enter。檔名只要包含姓名就能找到，但如果某人姓名剛好包含在另一人的姓名中，可能抓錯，這時請改用手動上傳。</p>
+<p><b>照片在識別證上看起來太大、太小或位置偏低？</b><br>系統會依頭部大小自動縮放，並在照片不夠長時自動放大補滿。若照片構圖太短（只有頭部到頸部），頭部會偏低，建議換成拍到胸口的照片。</p>
+<p><b>QR 碼掃不出來？</b><br>請確認截圖中的 QR 碼完整清楚，重新上傳一張更清晰的截圖。</p>
+<h3>資料安全</h3>
+<p>截圖與手動上傳的照片只在你的瀏覽器中處理，不會上傳到伺服器。只有姓名會送到雲端，用來查找照片。</p>
+<form method="dialog"><button>關閉</button></form>
+</dialog>
 </section>
 <section><canvas id="cv" width="709" height="1063"></canvas></section>
 </main>
@@ -215,6 +270,8 @@ async function draw(){
   if($('qr').value)drawQR($('qr').value);
 }
 ['brand','store','qr'].forEach(i=>$(i).oninput=draw);
+$('hb').onclick=()=>$('help').showModal();
+$('help').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
 $('go').onclick=()=>{
   try{
     cv.toBlob(b=>{
