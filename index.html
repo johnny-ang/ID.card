@@ -45,8 +45,15 @@ const L={w:709,h:1063,bg:'#F5B61D',logo:{y:24,w:423,h:114},
   photo:{hair:208,clip:650,cx:357,hw:128},qr:{x:210,y:736,s:287}};
 const B={yongyi:{key:'永義',logo:'assets/YElogo-O-02.png',ring:{w:4.5,cx:180,cy:179,r:180}},
   yongching:{key:'永慶',logo:'assets/YC_logo-橫.png'}};
-// 截圖 OCR 區域（相對寬高比例）：[左,上,右,下]
-const OCR={name:[.44,.155,.69,.188],store:[.44,.202,.97,.236]};
+// 店別對照名單：辨識結果能對上就用名單內的正確名稱，對不上才顯示辨識結果
+const STORES=['桃園展演捷運加盟店','中路永安喆禮加盟店','小檜溪喆禮加盟店','中路慈文正光加盟店','中正藝文喆禮加盟店','桃園中正總圖加盟店','桃園藝文大興加盟店','小檜溪為美加盟店','中壢環西喆禮加盟店','平鎮復旦環南加盟店','青埔致成喆禮加盟店'];
+const lev=(a,b)=>{const m=[...Array(a.length+1)].map((_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)m[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]};
+// 允許最多 3 個字的辨識誤差，且最接近的名單必須唯一（避免誤配）；若品牌字未去除，也試著去掉前 2 字
+function matchStore(t){let best=null;
+  for(const c of [t,t.slice(2)]){const r=STORES.map(n=>[lev(c,n),n]).sort((x,y)=>x[0]-y[0]);
+    if(r[0][0]<=3&&r[1][0]>r[0][0]&&(!best||r[0][0]<best.dist))best={name:r[0][1],dist:r[0][0]}}
+  return best}
 
 const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
 const st=t=>$('st').textContent=t;
@@ -95,17 +102,23 @@ $('shot').onchange=async e=>{
     await w.terminate();
     let store=texts.find(t=>t.includes('加盟店'))||(texts.find(t=>t.includes('加盟'))||'').replace(/加盟.*$/,'加盟店');
     store=store.replace(/加盟店.*$/,'加盟店');
-    const k=Object.keys(B).find(k=>store.includes(B[k].key));
+    const k=Object.keys(B).find(k=>texts.some(t=>t.includes(B[k].key)));
     if(k){$('brand').value=k;store=store.replace(B[k].key,'')}
+    let hit=null;
+    for(const t of texts){const m=matchStore(k?t.replace(B[k].key,''):t);if(m&&(!hit||m.dist<hit.dist))hit=m}
+    if(hit)store=hit.name;
     $('name').value=name;$('store').value=store;
-    if(!name)miss.push('姓名');if(!store)miss.push('店別（找不到含「加盟店」的文字）');if(!q)miss.push('QR 碼');
+    if(!name)miss.push('姓名');
+    if(!store)miss.push('店別（找不到含「加盟店」的文字）');else if(!hit)miss.push('店別（不在對照名單，以辨識結果顯示）');
+    if(!q)miss.push('QR 碼');
     pending=true;await findPhoto();
     if(photoCv){ready();if(miss.length)st('請手動填寫或確認：'+miss.join('、'))}else st('雲端查無照片，請上傳形象照');
   }catch(err){st('解析失敗：'+((err&&err.message)||err))}
 };
 
 // ===== 形象照：雲端查找 / 上傳 =====
-let t;$('name').oninput=()=>{clearTimeout(t);t=setTimeout(findPhoto,600);draw()};
+$('name').oninput=draw;
+$('name').onchange=async()=>{await findPhoto();if(photoCv&&pending)ready()};
 async function findPhoto(){
   const n=$('name').value.trim();if(!n)return;
   try{
