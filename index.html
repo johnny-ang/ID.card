@@ -42,7 +42,8 @@ progress{width:100%;height:14px;margin-top:12px}
 <button id="go">生成並下載 PNG</button>
 <div id="pgw" hidden><progress id="pg" max="100" value="0"></progress><div id="pt"></div></div>
 <div id="st" role="status"></div>
-<dialog id="dlg"><h2>請掃描QR碼-確認辨識無誤</h2><p>預覽圖已生成。請用手機掃描預覽圖上的 QR 碼，並核對姓名與店別，確認無誤後再按「生成並下載 PNG」。</p><form method="dialog"><button>我知道了</button></form></dialog>
+<dialog id="dlg"><h2>請掃描QR碼-確認辨識無誤</h2><p>預覽圖已生成。請用手機掃描預覽圖上的 QR 碼，並核對姓名與店別，確認無誤後再按「生成並下載 PNG」。</p>
+<ul id="dn"></ul><form method="dialog"><button>我知道了</button></form></dialog>
 <dialog id="to"><h2>系統處理超時，請重整頁面重新輸入</h2><form method="dialog"><button>確定</button></form></dialog>
 <dialog id="help">
 <h2>使用說明</h2>
@@ -66,14 +67,14 @@ progress{width:100%;height:14px;margin-top:12px}
 <table>
 <tr><th>欄位</th><th>說明</th></tr>
 <tr><td>品牌</td><td>永義房屋或永慶不動產，通常會自動選定，沒選到時請手動選擇。</td></tr>
-<tr><td>店別名稱</td><td>系統會與店別名單比對並修正錯字。不在名單內的店別，會直接顯示辨識結果，請務必自行核對。</td></tr>
-<tr><td>人員姓名</td><td>從截圖辨識。若有錯字請手動修改。</td></tr>
+<tr><td>店別名稱</td><td>系統會依人員資料表核對並修正錯字。對不上時直接顯示辨識結果，請務必自行核對。</td></tr>
+<tr><td>人員姓名</td><td>從截圖辨識，並以人員資料表核對。辨識有誤時可能自動修正，修正內容會列在提醒視窗，請務必確認。</td></tr>
 <tr><td>QR 碼內容</td><td>從截圖解碼，通常不需修改。</td></tr>
 <tr><td>形象照</td><td>優先從雲端取得，沒有時才需要上傳。</td></tr>
 </table>
 <h3>畫面提示的意思</h3>
 <ul>
-<li><b>請手動填寫或確認：…</b>：列出的項目沒有辨識出來，或辨識結果不可靠，請檢查並補正。</li>
+<li><b>請確認：…</b>：列出系統自動修正的內容，以及沒有辨識出來或不可靠的項目，請逐項檢查。</li>
 <li><b>雲端查無照片，請上傳</b>：雲端找不到這個姓名的照片，請手動上傳，或確認姓名是否正確。</li>
 <li><b>Logo 載入失敗</b>：品牌圖檔讀取失敗，請通知管理人員。</li>
 <li><b>系統處理超時，請重整頁面重新輸入</b>：從你上傳或修改後超過 60 秒仍未完成，請按重新整理，再重新操作一次。</li>
@@ -86,7 +87,7 @@ progress{width:100%;height:14px;margin-top:12px}
 <p><b>照片在識別證上看起來太大、太小或位置偏低？</b><br>系統會依頭部大小自動縮放，並在照片不夠長時自動放大補滿。若照片構圖太短（只有頭部到頸部），頭部會偏低，建議換成拍到胸口的照片。</p>
 <p><b>QR 碼掃不出來？</b><br>請確認截圖中的 QR 碼完整清楚，重新上傳一張更清晰的截圖。</p>
 <h3>資料安全</h3>
-<p>截圖與手動上傳的照片只在你的瀏覽器中處理，不會上傳到伺服器。只有姓名會送到雲端，用來查找照片。</p>
+<p>截圖與手動上傳的照片只在你的瀏覽器中處理，不會上傳到伺服器。只有姓名與店別文字會送到雲端，用來核對人員資料表與查找照片。</p>
 <form method="dialog"><button>關閉</button></form>
 </dialog>
 </section>
@@ -105,7 +106,7 @@ const L={w:709,h:1063,bg:'#F5B61D',logo:{y:24,w:423,h:114},
 const B={yongyi:{key:'永義',logo:'assets/YElogo-O-02.png',ring:{w:4.5,cx:180,cy:179,r:180}},
   yongching:{key:'永慶',logo:'assets/YC_logo-橫.png'}};
 // 店別對照名單：辨識結果能對上就用名單內的正確名稱，對不上才顯示辨識結果
-const STORES=['桃園展演捷運加盟店','中路永安喆禮加盟店','小檜溪喆禮加盟店','中路慈文正光加盟店','中正藝文喆禮加盟店','桃園中正總圖加盟店','桃園藝文大興加盟店','桃園大有大興加盟店','小檜溪為美加盟店','中壢環西喆禮加盟店','平鎮復旦環南加盟店','青埔致成喆禮加盟店'];
+const STORES=['桃園展演捷運加盟店','中路永安喆禮加盟店','小檜溪喆禮加盟店','中路慈文正光加盟店','中正藝文喆禮加盟店','桃園中正總圖加盟店','桃園藝文大興加盟店','小檜溪為美加盟店','中壢環西喆禮加盟店','平鎮復旦環南加盟店','青埔致成喆禮加盟店'];
 const lev=(a,b)=>{const m=[...Array(a.length+1)].map((_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)m[0][j]=j;
   for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]};
 // 允許最多 3 個字的辨識誤差，且最接近的名單必須唯一（避免誤配）；若品牌字未去除，也試著去掉前 2 字
@@ -118,48 +119,64 @@ const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
 const st=t=>$('st').textContent=t;
 const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('無法載入圖片 '+(/^(data|blob):/.test(src)?'(檔案內容)':src)));i.src=src});
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-let photoCv=null,pending=false,warn='',jobT,dead=false;
+let photoCv=null,pending=false,warn='',jobT,dead=false,notes=[],lastRec=null;
 const prog=(p,t)=>{$('pg').value=p;$('pt').textContent=t};
 // 每次人工上傳或修改後開始計時，60 秒內沒有處理完成就提示超時
 function startJob(){clearTimeout(jobT);dead=false;$('pgw').hidden=false;prog(0,'開始處理…');
   jobT=setTimeout(()=>{dead=true;$('pgw').hidden=true;st('');$('to').showModal()},60000)}
 function endJob(){clearTimeout(jobT);if(dead)return;prog(100,'完成');setTimeout(()=>{if(!dead)$('pgw').hidden=true},800)}
-function ready(){if(dead)return;pending=false;st(warn||'預覽已生成');requestAnimationFrame(()=>setTimeout(()=>{if(!$('dlg').open)$('dlg').showModal()},50))}
+function showNotes(){st(notes.length?'請確認：'+notes.join('；'):(warn||'預覽已生成'))}
+function ready(){if(dead)return;pending=false;showNotes();
+  $('dn').replaceChildren(...notes.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));
+  requestAnimationFrame(()=>setTimeout(()=>{if(!$('dlg').open)$('dlg').showModal()},50))}
 
 // ===== 截圖解析 =====
+// 白色卡片上緣：中央區域連續數列都是近白色（不依賴整張圖的高度比例）
+function cardTop(Y,W,H){
+  const x0=Math.round(.15*W),x1=Math.round(.85*W),cnt=Math.ceil((x1-x0)/3);
+  const light=y=>{let n=0;for(let x=x0;x<x1;x+=3)if(Y(x,y)>235)n++;return n/cnt>=.95};
+  for(let y=0;y<H-20;y++)if(light(y)&&light(y+5)&&light(y+10)&&light(y+15)&&light(y+19))return y;
+  return null;
+}
 $('shot').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
-    startJob();prog(5,'讀取截圖…');
+    startJob();notes=[];lastRec=null;prog(5,'讀取截圖…');
     const im=await load(URL.createObjectURL(f)),W=im.width,H=im.height;
     const c=mk(W,H),x=c.getContext('2d');x.drawImage(im,0,0);
     prog(12,'辨識 QR 碼…');
     const D=x.getImageData(0,0,W,H).data;
     const Y=(px,py)=>{const i=(py*W+px)*4;return .299*D[i]+.587*D[i+1]+.114*D[i+2]};
-    // QR：只取黑色像素的範圍（去除白邊），補一圈留白後解碼；失敗再改用整張圖
-    let q=null;
-    {const X0=Math.round(.15*W),X1=Math.round(.85*W),Y0=Math.round(.31*H),Y1=Math.round(.58*H);
-     let a=1e9,b=1e9,c3=-1,d3=-1;
-     for(let py=Y0;py<Y1;py++)for(let px=X0;px<X1;px++)if(Y(px,py)<128){if(px<a)a=px;if(px>c3)c3=px;if(py<b)b=py;if(py>d3)d3=py}
-     if(c3>0){const w2=c3-a+1,h2=d3-b+1,p=Math.round(Math.max(w2,h2)*.12),k=mk(w2+2*p,h2+2*p),kx=k.getContext('2d');
-       kx.fillStyle='#fff';kx.fillRect(0,0,k.width,k.height);kx.drawImage(c,a,b,w2,h2,p,p,w2,h2);
-       q=jsQR(kx.getImageData(0,0,k.width,k.height).data,k.width,k.height)}}
-    if(!q)q=jsQR(D,W,H);
+    const ct=cardTop(Y,W,H);
+    // QR：先用整張圖解碼；失敗時取卡片中段的黑色像素範圍（去除白邊）再解碼
+    let q=jsQR(D,W,H);
+    if(!q&&ct!=null){
+      const X0=Math.round(.15*W),X1=Math.round(.85*W),Y0=ct+Math.round(.36*W),Y1=Math.min(H,ct+Math.round(.905*W));
+      let a=1e9,b=1e9,c3=-1,d3=-1;
+      for(let py=Y0;py<Y1;py++)for(let px=X0;px<X1;px++)if(Y(px,py)<128){if(px<a)a=px;if(px>c3)c3=px;if(py<b)b=py;if(py>d3)d3=py}
+      if(c3>0){const w2=c3-a+1,h2=d3-b+1,p=Math.round(Math.max(w2,h2)*.12),k=mk(w2+2*p,h2+2*p),kx=k.getContext('2d');
+        kx.fillStyle='#fff';kx.fillRect(0,0,k.width,k.height);kx.drawImage(c,a,b,w2,h2,p,p,w2,h2);
+        q=jsQR(kx.getImageData(0,0,k.width,k.height).data,k.width,k.height)}}
     if(q)$('qr').value=q.data;
-    const crop=([a,b,c2,d])=>{const r=mk((c2-a)*W,(d-b)*H);r.getContext('2d').drawImage(c,a*W,b*H,r.width,r.height,0,0,r.width,r.height);return r};
     prog(25,'載入文字辨識模型（首次使用較久）…');
     const w=await Tesseract.createWorker('chi_tra');
-    // 偵測姓名欄位左側每一行文字的位置，並以「深色像素占比」判斷是否為粗體黑字
-    const cx0=Math.round(.44*W),cx1=Math.round(.70*W),cy0=Math.round(.13*H),cy1=Math.round(.32*H);
+    // 以卡片上緣為基準、依「寬度」換算文字範圍；找不到卡片時退回舊的高度比例
+    const cx0=Math.round(.435*W),cx1=Math.round(.665*W);
+    const cy0=ct!=null?ct+8:Math.round(.13*H),cy1=Math.min(H-1,ct!=null?ct+Math.round(.42*W):Math.round(.32*H));
     const rows=[];let s0=-1;
     for(let py=cy0;py<=cy1;py++){let n=0;for(let px=cx0;px<cx1;px++)if(Y(px,py)<170)n++;
       if(n>2){if(s0<0)s0=py}else if(s0>=0){rows.push([s0,py-1]);s0=-1}}
     const bands=[];rows.forEach(r=>{const l=bands[bands.length-1];if(l&&r[0]-l[1]<8)l[1]=r[1];else bands.push([...r])});
+    // 以「深色像素占比」判斷是否為粗體黑字
     const lines=bands.filter(b=>b[1]-b[0]>=14).slice(0,6).map(([y0,y1])=>{
       let all=0,dk=0;for(let py=y0;py<=y1;py++)for(let px=cx0;px<cx1;px++){const v=Y(px,py);if(v<170)all++;if(v<80)dk++}
       return{y0,y1,bold:dk/Math.max(all,1)}});
-    const ocr=async(l,wide)=>(await w.recognize(crop([.44,Math.max(0,l.y0-6)/H,wide?.97:.70,(l.y1+6)/H]))).data.text.replace(/\s/g,'');
-    const miss=[];
+    const crop=(x0,y0,x1,y1)=>{x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);
+      const r=mk(x1-x0,y1-y0);r.getContext('2d').drawImage(c,x0,y0,r.width,r.height,0,0,r.width,r.height);return r};
+    // 裁切邊距依字高決定（約 40%，至少 10 px），避免切到字的邊緣
+    const ocr=async(l,wide)=>{const p=Math.max(10,Math.round((l.y1-l.y0)*.4));
+      return(await w.recognize(crop(cx0,l.y0-p,wide?Math.round(.95*W):cx1,l.y1+p))).data.text.replace(/\s/g,'')};
+    const pre=[];
     // 姓名：最上方且為粗體的那一行，只保留中文字
     const nl=lines.slice(0,2).find(l=>l.bold>=.35)||lines[0];
     prog(40,'辨識姓名…');
@@ -167,34 +184,55 @@ $('shot').onchange=async e=>{
     // 店別：必須包含「加盟店」；若只讀到「加盟」，結尾補正為「加盟店」
     const texts=[],rest=lines.filter(l=>l!==nl);
     for(let i=0;i<rest.length;i++){prog(45+15*i/rest.length,'辨識店別 '+(i+1)+'/'+rest.length+'…');texts.push(await ocr(rest[i],true))}
-    await w.terminate();prog(62,'比對店別名單…');
+    await w.terminate();prog(62,'整理辨識結果…');
     let store=texts.find(t=>t.includes('加盟店'))||(texts.find(t=>t.includes('加盟'))||'').replace(/加盟.*$/,'加盟店');
     store=store.replace(/加盟店.*$/,'加盟店');
     const k=Object.keys(B).find(k=>texts.some(t=>t.includes(B[k].key)));
     if(k){$('brand').value=k;store=store.replace(B[k].key,'')}
+    // 資料表查不到人時的備援：以內建店別名單修正錯字
     let hit=null;
     for(const t of texts){const m=matchStore(k?t.replace(B[k].key,''):t);if(m&&(!hit||m.dist<hit.dist))hit=m}
     if(hit)store=hit.name;
+    if(!/^[\u3400-\u9fff]{2,5}$/.test(name))pre.push('姓名辨識結果可能有誤，請手動確認');
+    if(!store)pre.push('店別未辨識到「加盟店」，請手動填寫');else if(!hit)pre.push('店別不在對照名單，以辨識結果顯示，請確認');
     $('name').value=name;$('store').value=store;
-    if(!name)miss.push('姓名');
-    if(!store)miss.push('店別（找不到含「加盟店」的文字）');else if(!hit)miss.push('店別（不在對照名單，以辨識結果顯示）');
-    if(!q)miss.push('QR 碼');
+    // 以資料表核對姓名、品牌、店別，並同時查找雲端照片
     pending=true;await findPhoto(70);
-    if(photoCv){ready();if(miss.length)st('請手動填寫或確認：'+miss.join('、'))}else st('雲端查無照片，請上傳形象照');
+    if(!q)notes.push('QR 碼未辨識到，請確認截圖');
+    if(!lastRec)notes.push(...pre);
+    if(photoCv)ready();else{showNotes();st(notes.length?'雲端查無照片，請上傳形象照。'+$('st').textContent:'雲端查無照片，請上傳形象照')}
   }catch(err){console.error(err);st('截圖處理失敗，請重新上傳截圖')}finally{endJob()}
 };
 
 // ===== 形象照：雲端查找 / 上傳 =====
 $('name').oninput=draw;
-$('name').onchange=async()=>{startJob();try{await findPhoto();if(photoCv&&pending)ready()}catch(err){console.error(err);st('照片處理失敗，請重新輸入')}finally{endJob()}};
+$('name').onchange=async()=>{startJob();notes=[];lastRec=null;
+  try{await findPhoto();if(photoCv&&pending)ready();else showNotes()}
+  catch(err){console.error(err);st('照片處理失敗，請重新輸入')}finally{endJob()}};
+function applyRec(r){
+  if(r.sheetError)notes.push('資料表讀取失敗，姓名與店別未經核對');
+  lastRec=r.rec||null;
+  if(!r.rec){if(!r.sheetError)notes.push('資料表查無此人，請確認姓名');return}
+  const n0=$('name').value.trim(),s0=$('store').value,b0=$('brand').value;
+  if(r.rec.name!==n0){$('name').value=r.rec.name;notes.push('姓名已由「'+n0+'」修正為「'+r.rec.name+'」')}
+  const k=Object.keys(B).find(k=>B[k].name===r.rec.brand);
+  if(k){$('brand').value=k;if(b0&&b0!==k)notes.push('品牌已依資料表調整為「'+r.rec.brand+'」')}
+  else notes.push('資料表的品牌「'+r.rec.brand+'」不在支援清單，請手動選擇');
+  if(r.storeOk===false)notes.push('店別與資料表不一致（資料表：'+r.rec.branch+'），已保留截圖內容');
+  else if(s0!==r.rec.branch){$('store').value=r.rec.branch;if(s0)notes.push('店別已由「'+s0+'」修正為「'+r.rec.branch+'」')}
+  if(r.amb)notes.push('資料表中有多筆同名人員，請確認品牌與店別');
+}
 async function findPhoto(base=0){
   const n=$('name').value.trim();if(!n)return;
   const P=x=>base+(100-base)*x;
   try{
-    prog(P(0),'查找雲端照片…');
-    const r=await(await fetch(`${CFG.api}?key=${encodeURIComponent(CFG.key)}&name=${encodeURIComponent(n)}`)).json();
+    prog(P(0),'核對資料表並查找雲端照片…');
+    const t0=performance.now();
+    const r=await(await fetch(`${CFG.api}?key=${encodeURIComponent(CFG.key)}&name=${encodeURIComponent(n)}&store=${encodeURIComponent($('store').value)}`)).json();
+    console.info('Apps Script 往返 '+Math.round(performance.now()-t0)+' ms；伺服器端耗時(ms)：',r.t);
+    applyRec(r);
     if(r.found){prog(P(.5),'處理照片…');photoCv=await cut(await load(`data:${r.mime};base64,${r.data}`));$('ph').textContent='（已從雲端取得）';prog(P(.85),'生成預覽…');return draw()}
-  }catch(e){}
+  }catch(e){console.error(e);notes.push('無法連線雲端，姓名與店別未經資料表核對')}
   photoCv=null;$('ph').textContent='（雲端查無照片，請上傳）';return draw();
 }
 $('photo').onchange=async e=>{
